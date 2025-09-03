@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Rifa</title>
+  <style>
+    body {
+      text-align: center;
+      font-family: Arial, sans-serif;
+    }
+    table {
+      border-collapse: collapse;
+      margin: 20px auto;
+    }
+    td {
+      width: 40px;
+      height: 40px;
+      text-align: center;
+      vertical-align: middle;
+      border: 1px solid #ccc;
+      cursor: pointer;
+    }
+    td.active {
+      background-color: black;
+      color: white;
+    }
+    .controls {
+      margin: 20px;
+    }
+    button {
+      margin: 5px;
+      padding: 10px 15px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Rifa de Números</h1>
+
+  <div class="controls">
+    <button id="nuevoUsuario">➕ Nuevo Usuario</button>
+    <button id="guardar">💾 Guardar Números</button>
+    <button id="ocupados">📌 Ver números ocupados</button>
+    <p id="usuarioActual"><b>Usuario actual:</b> Ninguno</p>
+  </div>
+
+  <table id="tabla"></table>
+
+  <script>
+    const filas = 20;
+    const columnas = 25;
+    const tabla = document.getElementById("tabla");
+    const btnNuevoUsuario = document.getElementById("nuevoUsuario");
+    const btnGuardar = document.getElementById("guardar");
+    const btnOcupados = document.getElementById("ocupados");
+    const usuarioActualTexto = document.getElementById("usuarioActual");
+
+    let usuario = null;
+    let seleccionados = [];
+    let ocupados = []; // números ya usados por otros
+
+    // Crear tabla dinámica
+    function crearTabla() {
+      tabla.innerHTML = "";
+      let numero = 1;
+      for (let i = 0; i < filas; i++) {
+        const fila = document.createElement("tr");
+        for (let j = 0; j < columnas; j++) {
+          const celda = document.createElement("td");
+          const valor = numero;
+          celda.textContent = valor;
+
+          // marcar como ocupado si ya está usado
+          if (ocupados.includes(valor)) {
+            celda.classList.add("active");
+            celda.style.cursor = "not-allowed";
+          }
+
+          celda.addEventListener("click", () => {
+            if (!usuario) {
+              alert("Primero crea un usuario con el botón 'Nuevo Usuario'");
+              return;
+            }
+            if (ocupados.includes(valor)) {
+              alert(`El número ${valor} ya está ocupado por otro usuario.`);
+              return;
+            }
+
+            celda.classList.toggle("active");
+
+            if (celda.classList.contains("active")) {
+              if (!seleccionados.includes(valor)) {
+                seleccionados.push(valor);
+              }
+            } else {
+              seleccionados = seleccionados.filter(n => n !== valor);
+            }
+          });
+
+          fila.appendChild(celda);
+          numero++;
+        }
+        tabla.appendChild(fila);
+      }
+    }
+
+    // Botón nuevo usuario
+    btnNuevoUsuario.addEventListener("click", () => {
+      const nombre = prompt("Ingresa el nombre del usuario:");
+      if (nombre) {
+        usuario = nombre.trim();
+        seleccionados = [];
+        usuarioActualTexto.innerHTML = `<b>Usuario actual:</b> ${usuario}`;
+        crearTabla();
+      }
+    });
+
+    // Botón guardar
+    btnGuardar.addEventListener("click", () => {
+      if (!usuario) {
+        alert("Debes crear un usuario primero.");
+        return;
+      }
+      if (seleccionados.length === 0) {
+        alert("No seleccionaste ningún número.");
+        return;
+      }
+
+      fetch("/guardar", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ nombre: usuario, seleccionados })
+})
+      .then(res => res.json())
+      .then(data => {
+        alert(`Números guardados para ${usuario}: ${seleccionados.join(", ")}`);
+        seleccionados = [];
+        cargarOcupados();
+      });
+    });
+
+    // Botón ver ocupados
+    btnOcupados.addEventListener("click", () => {
+      cargarOcupados(true);
+    });
+
+    // Cargar números ocupados desde el servidor
+    function cargarOcupados(mostrar = false) {
+      fetch("/datos")
+        .then(res => res.json())
+        .then(data => {
+          ocupados = [];
+          for (let user in data) {
+            ocupados.push(...data[user]);
+          }
+          if (mostrar) {
+            crearTabla(); // mostrar ocupados en la tabla
+          }
+        });
+    }
+
+    // Inicializar
+    cargarOcupados();
+    crearTabla();
+  </script>
+
+</body>
+</html>
